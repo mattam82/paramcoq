@@ -1149,7 +1149,7 @@ let fix_template_params order evdr env temp b params =
   in
   umap, temp.template_concl, (uctx, default_univs), decls
 
-let get_template_instance mib u = match mib.mind_template with
+let get_template_instance mib u = match Declareops.inductive_template mib with
 | None -> u
 | Some templ ->
   let () = assert (UVars.Instance.is_empty u) in
@@ -1192,7 +1192,7 @@ let rec translate_mind_body name order evdr env kn b inst =
   let mind_entry_params_R =
     translate_mind_param order evdr env (CVars.subst_instance_context (get_template_instance b inst) b.mind_params_ctxt)
   in
-  let template_univs, mind_entry_params_R = match b.mind_template with
+  let template_univs, mind_entry_params_R = match Declareops.inductive_template b with
   | None -> None, mind_entry_params_R
   | Some temp ->
     let umap, concl, univs, params = fix_template_params order evdr env temp b mind_entry_params_R in
@@ -1205,15 +1205,15 @@ let rec translate_mind_body name order evdr env kn b inst =
       (Array.to_list b.mind_packets)
   in
   debug_evar_map [`Inductive] "translate_mind, evd = \n" env !evdr;
-  let usubst, univs = match b.mind_universes with
-    | Monomorphic ->
+  let usubst, univs = match Declareops.inductive_is_polymorphic b with
+    | false ->
       begin match template_univs with
       | None -> UVars.empty_sort_subst, Monomorphic_ind_entry
       | Some (_, _, (uctx, default_univs)) ->
         let inst, auctx = UVars.abstract_universes uctx in
         UVars.make_instance_subst inst, Template_ind_entry { uctx = auctx; default_univs }
       end
-    | Polymorphic _ ->
+    | true ->
       let uctx, _ = (Evd.univ_entry ~poly:(PolyFlags.of_univ_poly true) !evdr) in
       match uctx with
       | Polymorphic_entry uctx ->
